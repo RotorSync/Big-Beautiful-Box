@@ -70,9 +70,9 @@ def decode(arb_id, data):
     if len(data) != 8:
         return name, sa, {"error": f"dlc={len(data)}"}
     if base == ID_LEVEL:
-        vol, lvl, flow, st, seq = struct.unpack("<HHhBB", data)
+        vol, lvl, flow, st, seq = struct.unpack("<HhhBB", data)
         return name, sa, {
-            "level_vol_gal": _u16(vol, 0.1), "level_in": _u16(lvl, 0.001),
+            "level_vol_gal": _u16(vol, 0.1), "level_in": _i16(lvl, 0.001),
             "level_flow_gpm": _i16(flow, 0.1), "status": st,
             "status_text": status_text(st), "seq": seq,
         }
@@ -122,7 +122,7 @@ def _enc_i16(v, scale):
 
 
 def encode_level(vol_gal, level_in, flow_gpm, status, seq):
-    return struct.pack("<HHhBB", _enc_u16(vol_gal, 0.1), _enc_u16(level_in, 0.001),
+    return struct.pack("<HhhBB", _enc_u16(vol_gal, 0.1), _enc_i16(level_in, 0.001),
                        _enc_i16(flow_gpm, 0.1), status & 0xFF, seq & 0xFF)
 
 

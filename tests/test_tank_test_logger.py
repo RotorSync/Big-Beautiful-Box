@@ -36,13 +36,40 @@ class FakeBus:
 
 
 def test_level_decode_matches_mfp_wire_layout():
-    # mfp_wire_level: u16 vol*10, u16 level*1000, i16 flow*10, status&0xFF, seq
-    d = struct.pack("<HHhBB", 4567, 23456, -15, 0xC1, 7)
+    # mfp_wire_level: u16 vol*10, i16 level*1000, i16 flow*10, status&0xFF, seq
+    d = struct.pack("<HhhBB", 4567, 23456, -15, 0xC1, 7)
     name, sa, f = mfp.decode(0x18FF1010, d)
     assert (name, sa) == ("LEVEL", 0x10)
     assert f["level_vol_gal"] == 456.7 and f["level_in"] == 23.456
     assert f["level_flow_gpm"] == -1.5 and f["seq"] == 7
     assert f["status_text"] == "OK|SG_DEFAULT|NO_ATTITUDE"
+
+
+def test_level_signed_negative_zero_top_and_sentinel():
+    d0 = mfp.encode_level(0.0, 0.0, 0.0, 1, 0)
+    assert d0[2:4] == b"\x00\x00"
+    _, _, f = mfp.decode(0x18FF1010, d0)
+    assert f["level_in"] == 0.0
+
+    d11 = mfp.encode_level(0.0, 11.000, 0.0, 1, 0)
+    assert d11[2:4] == b"\xf8\x2a"
+    _, _, f = mfp.decode(0x18FF1010, d11)
+    assert f["level_in"] == 11.0
+
+    dneg = mfp.encode_level(0.0, -0.736, 0.0, 1, 0)
+    assert dneg[2:4] == b"\x20\xfd"
+    _, _, f = mfp.decode(0x18FF1010, dneg)
+    assert f["level_in"] == -0.736
+
+    dnan = mfp.encode_level(0.0, None, 0.0, 1, 0)
+    assert dnan[2:4] == b"\x00\x80"
+    _, _, f = mfp.decode(0x18FF1010, dnan)
+    assert f["level_in"] is None
+
+    # 0xFFFF is a real -0.001 in, not the invalid sentinel
+    draw = struct.pack("<HhhBB", 0, -1, 0, 1, 0)
+    _, _, f = mfp.decode(0x18FF1010, draw)
+    assert f["level_in"] == -0.001
 
 
 def test_sentinels_and_other_frames():
